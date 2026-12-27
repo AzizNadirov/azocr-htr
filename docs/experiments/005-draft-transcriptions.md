@@ -27,6 +27,23 @@ Are drafts from a large vision-language model good enough to correct, rather tha
 - `val`: 462 text, 18 title, 96 formula and 302 ignored boxes. 151 are marked `??`: an uncertain
   reading, or a box that needs fixing.
 
+### Second pass
+
+The first pass read one line at a time and left too many readable words as `??`. The second pass
+read whole pages, used the surrounding text, and could move, add and delete boxes.
+
+| `val` boxes | First pass | Second pass |
+|---|---|---|
+| text | 462 | 474 |
+| title | 18 | 18 |
+| formula | 96 | 98 |
+| figure | 0 | 70 |
+| ignore | 302 | 102 |
+| marked `??` | 151 | 3 |
+
+The accuracy of the second pass has not been measured. Using context can hide more of the writer's
+spelling mistakes, so fewer `??` does not mean fewer errors.
+
 ## Conclusion
 
 Good enough to correct, not to use as they are. `val` decides which model we choose, so a person must

@@ -21,13 +21,18 @@ Everything stays on your machine. **Back up `data/label-studio`: it holds all th
 
 ## Reviewing drafts
 
-`uv run python labeling/load_drafts.py val` fills pages from `data/drafts-v1`. Drafts are not labels:
-a page counts only after you check and submit it.
+`uv run python labeling/load_drafts.py val` adds the drafts in `data/drafts-v2` as a tab named
+`drafts-v2`, next to anything you already submitted. Drafts are not labels: a page counts only after
+you check and submit it.
 
 - `??` at the start means an uncertain reading or a box that needs fixing. Correct it and delete the
   `??`. Lines that keep it are not exported.
 - Compare spelling letter by letter. Drafts tend to correct the writer's mistakes; we want them kept.
-- Boxes marked `ignore` are mostly drawing labels and text from the neighbouring page.
+- Boxes marked `ignore` are mostly text cut off from the neighbouring page and table cells.
+
+Draft files are plain text, described in `src/azocr/drafts.py`: `photo_N.txt` holds the type and text
+of each numbered box, and an optional `photo_N.boxes` moves or adds boxes. To look at drafts without
+the GUI, run `uv run python labeling/show_page.py OUT_DIR data/drafts-v2 photo_94`.
 
 ## Rules
 

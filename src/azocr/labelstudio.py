@@ -33,12 +33,13 @@ def to_quad(value: dict, width: int, height: int) -> list[list[float]]:
     ]
 
 
-def prediction(page: dict, drafts: list[tuple[str, str]] | None = None) -> list[dict]:
+def prediction(page: dict, drafts: list[tuple] | None = None) -> list[dict]:
     """Label Studio results for the detected lines, with draft kinds and texts if given."""
-    drafts = drafts or [("text", "")] * len(page["lines"])
+    if drafts is None:
+        drafts = [(quad, "text", "") for quad in page["lines"]]
     size = {"original_width": page["width"], "original_height": page["height"]}
     result = []
-    for i, (quad, (kind, text)) in enumerate(zip(page["lines"], drafts, strict=True)):
+    for i, (quad, kind, text) in enumerate(drafts):
         rect = to_rect(quad, page["width"], page["height"])
         common = {"id": f"line{i:03d}", "to_name": "image", "image_rotation": 0} | size
         result.append(common | {"from_name": "bbox", "type": "rectangle", "value": rect})
