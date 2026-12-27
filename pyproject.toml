@@ -1,0 +1,36 @@
+[project]
+name = "azocr"
+version = "0.1.0"
+description = "Finding, testing and improving a small OCR model for handwritten Azerbaijani"
+readme = "README.md"
+authors = [
+    { name = "Aziz Nadirov" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pyarrow>=27.0.0",
+    "pyyaml>=6.0.5",
+    "rapidfuzz>=4.0.1",
+]
+
+[project.scripts]
+azocr = "azocr:main"
+
+[project.optional-dependencies]
+vl = [
+    "transformers[torch,vision]==5.25.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

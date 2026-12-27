@@ -1,0 +1,21 @@
+<View>
+  <Header value="$page"/>
+  <Labels name="kind" toName="image">
+    <Label value="text" background="#1f77b4" hotkey="1"/>
+    <Label value="title" background="#d62728" hotkey="2"/>
+    <Label value="formula" background="#9467bd" hotkey="3"/>
+    <Label value="figure" background="#2ca02c" hotkey="4"/>
+    <Label value="table" background="#ff7f0e" hotkey="5"/>
+    <Label value="ignore" background="#7f7f7f" hotkey="6"/>
+  </Labels>
+  <Rectangle name="bbox" toName="image" strokeWidth="2" canRotate="true"/>
+  <Image name="image" value="$image" zoom="true" zoomControl="true" rotateControl="false"/>
+  <TextArea name="transcription" toName="image" perRegion="true" editable="true"
+            maxSubmissions="1" rows="1" displayMode="region-list"
+            placeholder="Exactly as written, mistakes included"/>
+  <Choices name="page_status" toName="image" choice="single" showInline="true">
+    <Choice value="complete"/>
+    <Choice value="partly illegible"/>
+    <Choice value="reject page"/>
+  </Choices>
+</View>

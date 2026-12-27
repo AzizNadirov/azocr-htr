@@ -1,0 +1,40 @@
+# Labeling guide
+
+One labeling pass produces both datasets: line crops with text for PP-OCRv6, and typed regions with
+page text for PaddleOCR-VL.
+
+## Start
+
+```bash
+uv run python -m azocr.prepare data/azocr-raw-22mart data/pages-v1 --exclude photo_263
+uv run python -m azocr.labelstudio data/pages-v1 labeling/pages-v1.csv
+labeling/start.sh                        # leave running
+python3 labeling/setup_projects.py       # once, in a second terminal
+```
+
+Open http://127.0.0.1:8089. The login is in `data/label-studio/login.env`.
+Everything stays on your machine. **Back up `data/label-studio`: it holds all the labels.**
+
+## Rules
+
+1. Detected lines are already drawn. Fix, delete or add boxes so there is one per written line.
+2. Type exactly what is written, **including spelling mistakes**. Don't expand abbreviations.
+3. Use the real letters ə ğ ı İ ö ü ş ç, never Cyrillic lookalikes.
+4. Crossed-out text: leave it out. If a whole line is crossed out, mark it `ignore`.
+5. Can't read a word: mark the line `ignore` rather than guessing.
+6. Text cut off by the photo edge or from the neighbouring page: `ignore`.
+7. Pick the region type:
+
+| Type | Use for | Transcription |
+|---|---|---|
+| `text` | ordinary line, including short inline formulas | as written |
+| `title` | heading | as written |
+| `formula` | formula or reaction on its own line | LaTeX |
+| `figure` | drawing, graph or photo | none |
+| `table` | table | rows on new lines, cells split by `\|` |
+| `ignore` | anything not to train on | none |
+
+8. Set the page status, then submit.
+
+Label `val` first (34 pages): it is needed to compare models. Then take pages from every notebook
+in `train`, because more writers help more than more pages by one writer.
