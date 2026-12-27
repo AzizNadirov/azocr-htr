@@ -1,7 +1,7 @@
 """Show draft transcriptions in Label Studio: uv run python labeling/load_drafts.py [split]
 
 Adds them as predictions, so pages stay unlabeled until a person submits them.
-Pages somebody has started, and pages that already have these drafts, are skipped.
+Work somebody has started is kept: the drafts appear next to it in a tab of their own.
 """
 
 import json
@@ -28,11 +28,7 @@ for t in listing["tasks"]:
     if not path.exists():
         missing += 1
         continue
-    if (
-        t["annotations"]
-        or t.get("drafts")
-        or any(p["model_version"] == VERSION for p in t["predictions"])
-    ):
+    if any(p["model_version"] == VERSION for p in t["predictions"]):
         skipped += 1
         continue
     result = prediction(pages[page], parse(path, len(pages[page]["lines"])))
