@@ -19,6 +19,16 @@ reboot unless you stopped it. Without Docker, run `labeling/start.sh` instead, n
 
 Everything stays on your machine. **Back up `data/label-studio`: it holds all the labels.**
 
+## Reviewing drafts
+
+`uv run python labeling/load_drafts.py val` fills pages from `data/drafts-v1`. Drafts are not labels:
+a page counts only after you check and submit it.
+
+- `??` at the start means an uncertain reading or a box that needs fixing. Correct it and delete the
+  `??`. Lines that keep it are not exported.
+- Compare spelling letter by letter. Drafts tend to correct the writer's mistakes; we want them kept.
+- Boxes marked `ignore` are mostly drawing labels and text from the neighbouring page.
+
 ## Rules
 
 1. Detected lines are already drawn. Fix, delete or add boxes so there is one per written line.

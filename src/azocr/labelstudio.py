@@ -33,20 +33,31 @@ def to_quad(value: dict, width: int, height: int) -> list[list[float]]:
     ]
 
 
-def task(page: dict, url_prefix: str) -> dict:
+def prediction(page: dict, drafts: list[tuple[str, str]] | None = None) -> list[dict]:
+    """Label Studio results for the detected lines, with draft kinds and texts if given."""
+    drafts = drafts or [("text", "")] * len(page["lines"])
     size = {"original_width": page["width"], "original_height": page["height"]}
     result = []
-    for i, quad in enumerate(page["lines"]):
+    for i, (quad, (kind, text)) in enumerate(zip(page["lines"], drafts, strict=True)):
         rect = to_rect(quad, page["width"], page["height"])
         common = {"id": f"line{i:03d}", "to_name": "image", "image_rotation": 0} | size
         result.append(common | {"from_name": "bbox", "type": "rectangle", "value": rect})
         result.append(
             common
-            | {"from_name": "kind", "type": "labels", "value": rect | {"labels": ["text"]}}
+            | {"from_name": "kind", "type": "labels", "value": rect | {"labels": [kind]}}
         )
+        if text:
+            result.append(
+                common
+                | {"from_name": "transcription", "type": "textarea", "value": rect | {"text": [text]}}
+            )
+    return result
+
+
+def task(page: dict, url_prefix: str) -> dict:
     return {
         "data": {"image": f"{url_prefix}{page['page']}.jpg", "page": page["page"]},
-        "predictions": [{"model_version": "ppocrv6-medium-det", "result": result}],
+        "predictions": [{"model_version": "ppocrv6-medium-det", "result": prediction(page)}],
     }
 
 

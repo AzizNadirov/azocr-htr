@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 from azocr.detect import crop_quad
+from azocr.drafts import UNSURE
 from azocr.labelstudio import to_quad
 from azocr.metrics import is_cyrillic, normalize
 
@@ -74,6 +75,9 @@ def main() -> None:
             text = normalize(r["text"]) if r["kind"] != "table" else r["text"].strip()
             if r["kind"] is None or (not text and r["kind"] not in NO_TEXT):
                 count["regions skipped, no type or text"] += 1
+                continue
+            if text.startswith(UNSURE):
+                count["regions skipped, still marked ??"] += 1
                 continue
             if any(map(is_cyrillic, text)):
                 print(f"warning: Cyrillic letters in {page}: {text}")
