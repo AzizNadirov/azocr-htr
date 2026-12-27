@@ -8,11 +8,15 @@ page text for PaddleOCR-VL.
 ```bash
 uv run python -m azocr.prepare data/azocr-raw-22mart data/pages-v1 --exclude photo_263
 uv run python -m azocr.labelstudio data/pages-v1 labeling/pages-v1.csv
-labeling/start.sh                        # leave running
-python3 labeling/setup_projects.py       # once, in a second terminal
+mkdir -p data/label-studio
+docker compose up -d --wait              # start the GUI
+python3 labeling/setup_projects.py       # once, creates the projects
 ```
 
 Open http://127.0.0.1:8089. The login is in `data/label-studio/login.env`.
+Stop it with `docker compose stop`, see logs with `docker compose logs -f`. It comes back after a
+reboot unless you stopped it. Without Docker, run `labeling/start.sh` instead, never both at once.
+
 Everything stays on your machine. **Back up `data/label-studio`: it holds all the labels.**
 
 ## Rules

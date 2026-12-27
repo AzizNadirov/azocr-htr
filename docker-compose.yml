@@ -1,0 +1,29 @@
+# Labeling GUI (Label Studio): docker compose up -d  ->  http://127.0.0.1:8089
+# Labels, database and login live in data/label-studio, shared with labeling/start.sh.
+# Never run both at once: they use the same SQLite file.
+name: azocr
+
+services:
+  label-studio:
+    image: heartexlabs/label-studio:1.23.2
+    # Your user, so files in data/ stay yours. Set these if `id -u` / `id -g` is not 1000.
+    user: "${AZOCR_UID:-1000}:${AZOCR_GID:-1000}"
+    # Same path as on the host, because the database stores absolute image paths.
+    working_dir: ${PWD}
+    entrypoint: ["bash", "labeling/start.sh"]
+    environment:
+      HOME: /tmp
+      AZOCR_LS_IN_DOCKER: "1"
+    ports:
+      - "127.0.0.1:${AZOCR_LS_PORT:-8089}:8089"
+    volumes:
+      - ./labeling:${PWD}/labeling:ro
+      - ./data:${PWD}/data:ro
+      - ./data/label-studio:${PWD}/data/label-studio
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8089/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
