@@ -10,5 +10,5 @@ Status is one of: planned, running, done, abandoned.
 |---|---|---|---|---|
 | 001 | [Stock model baselines](001-stock-baselines.md) | done | 2026-12-27 | No stock model is usable: 41–49% CER |
 | 002 | [Benchmark overlap with our photos](002-benchmark-overlap.md) | done | 2026-12-27 | 23 of 29 LocalDoc pages are in our set; held out as test |
-| 003 | [Line detection and page orientation](003-line-detection.md) | running | 2026-12-27 | |
+| 003 | [Line detection and page orientation](003-line-detection.md) | done | 2026-12-27 | 294 pages, 8,550 pre-drawn lines; no orientation errors in 106 checked |
 | 004 | [Fine-tune PP-OCRv6 small vs medium](004-finetune-ppocrv6.md) | planned | | |
