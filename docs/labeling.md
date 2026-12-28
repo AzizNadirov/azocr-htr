@@ -39,6 +39,7 @@ the GUI, run `uv run python labeling/show_page.py OUT_DIR data/drafts-v2 photo_9
 1. Detected lines are already drawn. Fix, delete or add boxes so there is one per written line.
 2. Type exactly what is written, **including spelling mistakes**. Don't expand abbreviations.
 3. Use the real letters ə ğ ı İ ö ü ş ç, never Cyrillic lookalikes.
+   If the writer leaves the tail off a ç, still type ç (`üçbucaq`).
 4. Crossed-out text: leave it out. If a whole line is crossed out, mark it `ignore`.
 5. Can't read a word: mark the line `ignore` rather than guessing.
 6. Text cut off by the photo edge or from the neighbouring page: `ignore`.
