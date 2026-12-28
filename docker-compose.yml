@@ -1,4 +1,6 @@
-# Labeling GUI (Label Studio): docker compose up -d  ->  http://127.0.0.1:8089
+# docker compose up -d
+#   http://127.0.0.1:8090  review page: check the text, one line at a time
+#   http://127.0.0.1:8089  Label Studio: boxes and region types
 # Labels, database and login live in data/label-studio, shared with labeling/start.sh.
 # Never run both at once: they use the same SQLite file.
 name: azocr
@@ -26,4 +28,28 @@ services:
       timeout: 5s
       retries: 5
       start_period: 90s
+    restart: unless-stopped
+
+  review:
+    # The page needs only Python, so it reuses the image above.
+    image: heartexlabs/label-studio:1.23.2
+    user: "${AZOCR_UID:-1000}:${AZOCR_GID:-1000}"
+    working_dir: /azocr
+    entrypoint: ["python3", "-m", "azocr.review", "--host", "0.0.0.0"]
+    environment:
+      PYTHONPATH: /azocr/src
+      PYTHONDONTWRITEBYTECODE: "1"
+    ports:
+      - "127.0.0.1:${AZOCR_REVIEW_PORT:-8090}:8090"
+    volumes:
+      - ./src:/azocr/src:ro
+      - ./labeling:/azocr/labeling:ro
+      - ./data/pages-v1:/azocr/data/pages-v1:ro
+      - ./data/drafts-v2:/azocr/data/drafts-v2:ro
+      - ./data/reviews-v1:/azocr/data/reviews-v1
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped

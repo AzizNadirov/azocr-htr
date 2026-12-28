@@ -4,8 +4,6 @@ import re
 import unicodedata
 from collections import Counter
 
-from rapidfuzz.distance import Levenshtein
-
 SPECIAL = "əƏğĞıİöÖüÜşŞçÇ"
 
 
@@ -19,6 +17,9 @@ def is_cyrillic(ch: str) -> bool:
 
 def score(refs: list[str], hyps: list[str]) -> dict:
     """Corpus-level (micro-averaged) metrics over paired lines."""
+    # Imported here, so the review page runs without it.
+    from rapidfuzz.distance import Levenshtein
+
     if len(refs) != len(hyps):
         raise ValueError(f"{len(refs)} references but {len(hyps)} hypotheses")
     char_err = chars = word_err = words = exact = cyr = 0

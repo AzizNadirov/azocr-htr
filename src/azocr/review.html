@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>AzOCR review</title>
+<style>
+:root { color-scheme: light dark; --bg: light-dark(#f6f6f3, #1b1c1e); --card: light-dark(#fff, #27292c);
+  --fg: light-dark(#1c1c1c, #ececec); --dim: light-dark(#666, #a5a5a5); --line: light-dark(#d5d5d0, #44474b);
+  --main: #1f6feb; --warn: light-dark(#8a4b00, #ffb757); --bad: light-dark(#b3261e, #ff8a80); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.45 system-ui, sans-serif; }
+main { max-width: 1150px; margin: 0 auto; padding: 16px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+header { margin-bottom: 12px; }
+select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; }
+button { cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 1px; }
+#save { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600; padding: 10px 26px; }
+#where { margin-left: auto; color: var(--dim); }
+progress { width: 100%; height: 8px; accent-color: var(--main); }
+#crop { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+#text { width: 100%; font-size: 26px; padding: 12px; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: 8px; }
+#note { min-height: 1.5em; margin: 6px 0; color: var(--dim); }
+#note.warn { color: var(--warn); font-weight: 600; } #note.bad { color: var(--bad); font-weight: 600; }
+#letters { gap: 6px; margin: 0 0 14px; } #letters button { min-width: 42px; padding: 6px; font-size: 20px; }
+#page { position: relative; margin-top: 14px; } #page img { width: 100%; display: block; border-radius: 8px; }
+#page svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#page polygon { fill: #1f6feb22; stroke: #1f6feb; stroke-width: 3; }
+label { color: var(--dim); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <select id="split" aria-label="Which pages"><option value="val">Validation (do first)</option><option value="train">Training</option></select>
+    <select id="pages" aria-label="Page"></select>
+    <label><input type="checkbox" id="formulas"> Formulas too</label>
+    <span id="where"></span>
+  </header>
+  <progress id="bar" value="0" max="1"></progress>
+  <section id="work">
+    <canvas id="crop"></canvas>
+    <input id="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Text of this line">
+    <p id="note" role="status"></p>
+    <div class="row" id="letters"></div>
+    <div class="row">
+      <button id="save">Correct, next (Enter)</button>
+      <button id="back">← Back</button>
+      <button id="skip">Can't read</button>
+      <button id="box">Bad box</button>
+      <button id="show">Show whole page</button>
+    </div>
+    <div id="page" hidden><img id="photo" alt="Whole page"><svg preserveAspectRatio="none"><polygon></polygon></svg></div>
+  </section>
+  <section id="done" hidden><h2 id="doneText"></h2><button id="again">← Back to the last line</button></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const images = new Map();
+let pages = [], lines = [], at = 0, busy = false;
+
+const NOTES = { ok: "Already checked.", skip: "Marked as can't read.", bad_box: "Marked as bad box." };
+
+function load(name) {
+  if (!images.has(name)) {
+    const img = new Image();
+    images.set(name, new Promise((ok, fail) => { img.onload = () => ok(img); img.onerror = () => { images.delete(name); fail(new Error("Can't load the photo")); }; }));
+    img.src = "/image/" + name;
+    if (images.size > 6) images.delete(images.keys().next().value);
+  }
+  return images.get(name);
+}
+
+function note(text, kind = "") { $("note").textContent = text; $("note").className = kind; }
+
+function draw(img, q) {
+  // Turn the page so the line is level, then fit the whole box with a margin around it.
+  const a = Math.atan2(q[1][1] - q[0][1] + q[2][1] - q[3][1], q[1][0] - q[0][0] + q[2][0] - q[3][0]);
+  const cos = Math.cos(a), sin = Math.sin(a), pts = q.map(([x, y]) => [x * cos + y * sin, y * cos - x * sin]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, m = h * .35;
+  const c = $("crop"), cssWidth = c.clientWidth, s = Math.min(cssWidth / (w + 2 * m), 190 / h);
+  const height = (h + 2 * m) * s, dpr = devicePixelRatio || 1, g = c.getContext("2d");
+  c.width = cssWidth * dpr; c.height = height * dpr;
+  g.scale(dpr, dpr); g.imageSmoothingQuality = "high";
+  g.save(); g.scale(s, s); g.translate(m - x0, m - y0); g.rotate(-a); g.drawImage(img, 0, 0); g.restore();
+  // Dim what is not part of this line.
+  g.beginPath(); g.rect(0, 0, cssWidth, height);
+  pts.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"]((x - x0 + m) * s, (y - y0 + m) * s));
+  g.closePath(); g.fillStyle = "#0006"; g.fill("evenodd");
+}
+
+async function show() {
+  const finished = at >= lines.length;
+  $("work").hidden = finished; $("done").hidden = !finished;
+  const checked = lines.filter(x => x.review).length;
+  $("bar").max = lines.length || 1; $("bar").value = checked;
+  for (const o of $("pages").options) {
+    const own = lines.filter(x => x.page.page === o.value), left = own.filter(x => !x.review).length;
+    o.textContent = o.value + (!own.length ? " (formulas only)" : left ? ` (${left} left)` : " ✓"); o.disabled = !own.length;
+  }
+  if (finished) {
+    const left = lines.length - checked;
+    $("doneText").textContent = left ? `End of the list. ${left} lines are still unchecked.` : "All done here. Thank you!";
+    $("again").textContent = left ? "Go to the unchecked lines" : "← Back to the last line";
+    $("where").textContent = `${checked} of ${lines.length} checked`; return;
+  }
+  const x = lines[at], own = lines.filter(y => y.page === x.page);
+  $("pages").value = x.page.page;
+  $("where").textContent = `Line ${own.indexOf(x) + 1} of ${own.length} · ${checked} of ${lines.length} checked`;
+  $("back").disabled = at === 0;
+  $("text").value = x.review && x.review.status === "ok" ? x.review.text : x.text;
+  if (x.review) note(NOTES[x.review.status]);
+  else if (x.unsure) note("Not sure about this one. Please check it carefully.", "warn");
+  else note(x.kind === "formula" ? "Formula, written in LaTeX." : "Type exactly what is written, even mistakes.");
+  $("text").focus({ preventScroll: true }); $("text").setSelectionRange(0, 0); $("text").scrollLeft = 0;
+  try {
+    const img = await load(x.page.page);
+    if (lines[at] !== x) return;
+    draw(img, x.quad);
+    $("photo").src = img.src;
+    $("page").querySelector("svg").setAttribute("viewBox", `0 0 ${x.page.width} ${x.page.height}`);
+    $("page").querySelector("polygon").setAttribute("points", x.quad.join(" "));
+  } catch (e) { note(e.message, "bad"); }
+  const next = lines.slice(at).find(y => y.page !== x.page);
+  if (next) load(next.page.page).catch(() => {});
+}
+
+async function answer(status) {
+  if (busy || at >= lines.length) return;
+  busy = true;
+  const x = lines[at];
+  try {
+    const r = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page: x.page.page, n: x.n, status, text: $("text").value }) });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error);
+    x.review = body; at++; await show();
+  } catch (e) {
+    note(e instanceof TypeError ? "Not saved: the review server is not running." : e.message, "bad");
+  } finally { busy = false; }
+}
+
+function firstOpen() { const i = lines.findIndex(x => !x.review); return i < 0 ? lines.length : i; }
+
+function build(keep) {
+  lines = pages.flatMap(p => p.lines.filter(x => $("formulas").checked || x.kind !== "formula").map(x => (x.page = p, x)));
+  const i = keep ? lines.indexOf(keep) : -1;
+  at = i < 0 ? firstOpen() : i;
+  show();
+}
+
+async function open() {
+  try {
+    pages = await (await fetch("/api/lines?split=" + $("split").value)).json();
+    $("pages").replaceChildren(...pages.map(p => new Option(p.page, p.page)));
+    build();
+  } catch { note("The review server is not running.", "bad"); }
+}
+
+function back() { if (!busy && at > 0) { at--; show(); } }
+
+for (const ch of "əğıöüşçƏĞİÖÜŞÇ") {
+  const b = document.createElement("button"); b.textContent = ch;
+  b.onmousedown = e => e.preventDefault();
+  b.onclick = () => { const t = $("text"); t.setRangeText(ch, t.selectionStart, t.selectionEnd, "end"); t.focus(); };
+  $("letters").append(b);
+}
+$("text").onkeydown = e => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault(); if (!e.repeat) e.shiftKey ? back() : answer("ok");
+};
+$("save").onclick = () => answer("ok");
+$("skip").onclick = () => answer("skip");
+$("box").onclick = () => answer("bad_box");
+$("back").onclick = back;
+$("again").onclick = () => { const i = firstOpen(); at = i < lines.length ? i : lines.length - 1; show(); };
+$("show").onclick = () => { const p = $("page"); p.hidden = !p.hidden; $("show").textContent = p.hidden ? "Show whole page" : "Hide whole page"; $("text").focus({ preventScroll: true }); };
+$("split").onchange = open;
+$("formulas").onchange = () => build(lines[at]);
+$("pages").onchange = () => {
+  const own = lines.filter(x => x.page.page === $("pages").value);
+  at = lines.indexOf(own.find(x => !x.review) || own[0]); show();
+};
+addEventListener("resize", async () => { const x = lines[at]; if (x) draw(await load(x.page.page), x.quad); });
+open();
+</script>
+</body>
+</html>

@@ -19,7 +19,27 @@ reboot unless you stopped it. Without Docker, run `labeling/start.sh` instead, n
 
 Everything stays on your machine. **Back up `data/label-studio`: it holds all the labels.**
 
-## Reviewing drafts
+## Checking the text
+
+Open http://127.0.0.1:8090 (started by the same `docker compose up -d`). It shows one line at a time with
+its draft text. Fix the text if needed and press Enter.
+
+- **Can't read:** the line is left out of training.
+- **Bad box:** the box cuts the line or covers two lines. Left out until the box is fixed.
+- **Formulas too:** also shows formulas, written in LaTeX. They are needed only for page-level training.
+
+Each answer is saved at once to `data/reviews-v1/reviews.jsonl`. **Back it up.** To turn it into training data:
+
+```bash
+uv run python -m azocr.export --reviews data/reviews-v1 --out data/lines-v1
+```
+
+After changing files in `data/drafts-v2`, run `docker compose restart review`.
+
+## Reviewing drafts in Label Studio
+
+Only needed to fix boxes or region types.
+
 
 `uv run python labeling/load_drafts.py val` adds the drafts in `data/drafts-v2` as a tab named
 `drafts-v2`, next to anything you already submitted. Drafts are not labels: a page counts only after
