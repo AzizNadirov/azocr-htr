@@ -21,19 +21,42 @@ pages = {
 title = f"pages-v1 {split}"
 [project] = [p for p in call("GET", "/api/projects?page_size=1000")["results"] if p["title"] == title]
 listing = call("GET", f"/api/tasks?project={project['id']}&page_size=1000&fields=all")
-loaded = skipped = missing = 0
+
+
+def has_text(p):
+    return any(r["type"] == "textarea" for r in p["result"])
+
+
+# Label Studio shows only the project's version, so pages without drafts get their detected boxes under it.
+loaded = skipped = plain = 0
 for t in listing["tasks"]:
     page = t["data"]["page"]
     path = ROOT / "data" / VERSION / f"{page}.txt"
-    if not path.exists():
-        missing += 1
-        continue
-    if any(p["model_version"] == VERSION for p in t["predictions"]):
+    current = [p for p in t["predictions"] if p["model_version"] == VERSION]
+    if any(map(has_text, current)) or (current and not path.exists()):
         skipped += 1
         continue
-    result = prediction(pages[page], parse(path, pages[page]))
+    if path.exists():
+        result = prediction(pages[page], parse(path, pages[page]))
+        loaded += 1
+    else:
+        [result] = [p["result"] for p in t["predictions"] if p["model_version"] == "ppocrv6-medium-det"]
+        plain += 1
     call("POST", "/api/predictions", {"task": t["id"], "result": result, "model_version": VERSION})
-    loaded += 1
-if loaded:
+    for p in current:
+        call("DELETE", f"/api/predictions/{p['id']}")
+if loaded or plain:
     call("PATCH", f"/api/projects/{project['id']}", {"model_version": VERSION})
-print(f"{title}: {loaded} pages loaded, {skipped} skipped, {missing} without drafts")
+
+views = call("GET", f"/api/dm/views?project={project['id']}")
+if not any(v["data"].get("title") == "With drafts" for v in views):
+    drafted = {
+        "filter": "filter:tasks:predictions_results",
+        "operator": "contains",
+        "type": "String",
+        "value": "textarea",
+    }
+    for title_, items in (("All pages", []), ("With drafts", [drafted])):
+        data = {"title": title_, "type": "list", "filters": {"conjunction": "and", "items": items}}
+        call("POST", "/api/dm/views", {"project": project["id"], "data": data})
+print(f"{title}: {loaded} pages loaded, {plain} with boxes only, {skipped} already done")

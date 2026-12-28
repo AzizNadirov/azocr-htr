@@ -25,6 +25,9 @@ Everything stays on your machine. **Back up `data/label-studio`: it holds all th
 `drafts-v2`, next to anything you already submitted. Drafts are not labels: a page counts only after
 you check and submit it.
 
+Run it with `train` for the training pages. Only some of those have drafts: open the **With drafts** view
+to see them. The rest open with detected boxes and no text.
+
 - `??` at the start means an uncertain reading or a box that needs fixing. Correct it and delete the
   `??`. Lines that keep it are not exported.
 - Compare spelling letter by letter. Drafts tend to correct the writer's mistakes; we want them kept.
@@ -42,7 +45,8 @@ the GUI, run `uv run python labeling/show_page.py OUT_DIR data/drafts-v2 photo_9
    If the writer leaves the tail off a ç, still type ç (`üçbucaq`).
 4. Crossed-out text: leave it out. If a whole line is crossed out, mark it `ignore`.
 5. Can't read a word: mark the line `ignore` rather than guessing.
-6. Text cut off by the photo edge or from the neighbouring page: `ignore`.
+6. Text from the neighbouring page: `ignore`. If the photo edge or the fold cuts a line of this page, type
+   only the part you can see.
 7. Pick the region type:
 
 | Type | Use for | Transcription |

@@ -44,6 +44,11 @@ read whole pages, used the surrounding text, and could move, add and delete boxe
 The accuracy of the second pass has not been measured. Using context can hide more of the writer's
 spelling mistakes, so fewer `??` does not mean fewer errors.
 
+### Training pages
+
+The same method on 38 `train` pages, five per notebook (all three from `nb6`): 813 text, 53 title,
+86 formula, 66 figure and 257 ignored boxes, 24 marked `??`. Accuracy has not been measured.
+
 ## Conclusion
 
 Good enough to correct, not to use as they are. `val` decides which model we choose, so a person must
