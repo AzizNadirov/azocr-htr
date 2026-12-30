@@ -100,3 +100,12 @@ def test_export_takes_only_checked_lines(folder):
     assert export("two")["val complete pages"] == 1
     page = json.loads((folder / "two/val/pages.jsonl").read_text("utf-8"))
     assert sorted((r["kind"], r["text"]) for r in page["regions"]) == [("formula", "x"), ("ignore", ""), ("text", "biri")]
+
+
+def test_unchecked_drafts_are_used_only_on_request(folder):
+    (folder / "drafts/a.txt").write_text("0 t bir\n1 t ?? iki\n2 g\n", "utf-8")
+    Image.new("RGB", (100, 200)).save(folder / "pages/images/a.jpg")
+    paths = folder / "reviews", folder / "drafts", folder / "pages", {"a": "val", "b": "test"}
+    assert not export_reviews(*paths, folder / "one")
+    export_reviews(*paths, folder / "two", unchecked=True)
+    assert [p.read_text("utf-8") for p in (folder / "two").rglob("*.txt")] == ["bir\n"]

@@ -41,27 +41,31 @@ def regions(annotation: dict) -> list[dict]:
     return sorted(found, key=lambda r: (np.mean(r["quad"], axis=0)[1], r["quad"][0][0]))
 
 
-def export_reviews(reviews: Path, drafts: Path, pages: Path, split: dict[str, str], out: Path) -> Counter[str]:
+def export_reviews(
+    reviews: Path, drafts: Path, pages: Path, split: dict[str, str], out: Path, unchecked: bool = False
+) -> Counter[str]:
     """Checked lines become crops. A page also becomes a page record once all its lines are settled."""
     answers = load_reviews(reviews)
     count: Counter[str] = Counter()
     for page in map(json.loads, (pages / "pages.jsonl").read_text("utf-8").splitlines()):
         name, path = page["page"], drafts / f"{page['page']}.txt"
-        if split[name] == "test" or not path.exists() or not any(p == name for p, _ in answers):
+        if split[name] == "test" or not path.exists() or not (unchecked or any(p == name for p, _ in answers)):
             continue
         rows = sorted(numbered(path, page), key=lambda r: reading_order(r[1], page["width"], page["height"]))
         root = out / split[name]
         rgb = np.asarray(Image.open(pages / "images" / f"{name}.jpg").convert("RGB"))
         kept, complete = [], True
-        for n, quad, kind, _ in rows:
+        for n, quad, kind, draft in rows:
             text = ""
             if kind in TO_REVIEW:
                 answer = valid(answers.get((name, n)), quad)
                 status = answer["status"] if answer else "not checked"
+                if unchecked and not answer and not draft.startswith(UNSURE):
+                    answer, status = {"text": draft}, "draft used"
                 count[f"{split[name]} {kind}: {status}"] += 1
                 if status == "skip":
                     kind = "ignore"
-                elif status != "ok":
+                elif status not in {"ok", "draft used"}:
                     complete = False
                     continue
                 else:
@@ -84,6 +88,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("export", type=Path, nargs="*", help="JSON files exported from Label Studio")
     p.add_argument("--reviews", type=Path, help="folder with the review page's answers, such as data/reviews-v1")
+    p.add_argument("--unchecked", action="store_true", help="with --reviews: use drafts nobody has checked. Never for final results")
     p.add_argument("--drafts", type=Path, default=Path("data/drafts-v2"))
     p.add_argument("--pages", type=Path, default=Path("data/pages-v1"))
     p.add_argument("--manifest", type=Path, default=Path("labeling/pages-v1.csv"))
@@ -98,7 +103,7 @@ def main() -> None:
         split = {r["page"]: r["split"] for r in csv.DictReader(f)}
     count: Counter[str] = Counter()
     if args.reviews:
-        count = export_reviews(args.reviews, args.drafts, args.pages, split, args.out)
+        count = export_reviews(args.reviews, args.drafts, args.pages, split, args.out, args.unchecked)
     for t in (t for path in args.export for t in json.loads(path.read_text("utf-8"))):
         page = t["data"]["page"]
         done = [a for a in t["annotations"] if not a.get("was_cancelled")]
