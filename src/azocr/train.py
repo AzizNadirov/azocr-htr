@@ -75,7 +75,7 @@ class Recognizer(torch.nn.Module):
         texts = []
         for image in images:  # one at a time, so padding never changes a result
             x = torch.from_numpy(to_array(image, PPOCR.MAX_WIDTH))
-            x = F.pad(x, (0, max(0, PPOCR.MIN_WIDTH - x.shape[-1])))[None].cuda()
+            x = F.pad(x, (0, max(0, PPOCR.MIN_WIDTH - x.shape[-1])))[None].to(self.net.device)
             ids = self(x)[0].argmax(-1).cpu().numpy()
             keep = (ids != 0) & np.insert(ids[1:] != ids[:-1], 0, True)
             texts.append("".join(self.charset[i] for i in ids[keep]))
@@ -138,18 +138,35 @@ def fits(ids: list[int], width: int) -> bool:
     return len(ids) + sum(a == b for a, b in itertools.pairwise(ids)) <= width // STRIDE
 
 
+def on_disk(path: Path):
+    """The images and texts of a Parquet file, read from disk when needed instead of kept in memory."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    cache = path.with_suffix(".arrow")
+    if not cache.exists():
+        part = cache.with_suffix(".part")
+        with pq.ParquetFile(path) as f:
+            schema = pa.schema([f.schema_arrow.field(c) for c in ("image", "text")])
+            with pa.ipc.new_file(part, schema) as out:
+                for batch in f.iter_batches(500, columns=["image", "text"]):
+                    out.write_table(pa.Table.from_batches([batch]).cast(schema))
+        part.rename(cache)
+    return pa.ipc.open_file(pa.memory_map(str(cache))).read_all()
+
+
 class Lines(torch.utils.data.Dataset):
-    """(image, ids) from synthetic Parquet files or from line crops. Unusable rows give None."""
+    """(image, ids) from synthetic Parquet files, line crops, or half of each. Unusable rows give None."""
 
     def __init__(self, model: Recognizer, synthetic: Path | None, folder: Path | None):
-        import pyarrow.parquet as pq
-
-        self.encode, self.real, self.tables = model.encode, load_folder(folder) if folder else [], []
+        self.encode, self.real = model.encode, load_folder(folder) if folder else []
         files = sorted(synthetic.rglob("train-*.parquet")) if synthetic else []
-        self.tables = [pq.read_table(f, columns=["image", "text"]).combine_chunks() for f in files]
-        self.rows = [(t, r) for t, table in enumerate(self.tables) for r in range(table.num_rows)]
-        self.held_out = self.rows[-SYNTHETIC_VAL:]
-        self.rows = self.rows[: -len(self.held_out)] if self.rows else [(-1, i) for i in range(len(self.real))]
+        self.tables = [on_disk(f) for f in files]
+        self.cutouts = ["cutouts" in f.name for f in files]  # already look like notebooks
+        rows = [(t, r) for t, table in enumerate(self.tables) for r in range(table.num_rows)]
+        self.held_out, self.rows = rows[-SYNTHETIC_VAL:], rows[:-SYNTHETIC_VAL]
+        if self.real:
+            self.rows += [(-1, i) for i in range(len(self.real))] * max(1, len(self.rows) // len(self.real))
 
     def synthetic(self, t: int, r: int) -> tuple[Image.Image, str]:
         row = self.tables[t]
@@ -164,7 +181,8 @@ class Lines(torch.utils.data.Dataset):
             image, text = augment(self.real[r].image, random.Random()), self.real[r].text
         else:
             image, text = self.synthetic(t, r)
-            image = like_notebooks(image, len(text), random.Random())
+            rng = random.Random()
+            image = augment(image, rng) if self.cutouts[t] else like_notebooks(image, len(text), rng)
         ids, x = self.encode(normalize(text)), to_array(image)
         return (x, ids) if ids and fits(ids, x.shape[-1]) else None
 
@@ -213,8 +231,8 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", type=Path, required=True, help="new folder")
     args = p.parse_args()
-    if bool(args.synthetic) == bool(args.lines):
-        p.error("give either --synthetic or --lines")
+    if not (args.synthetic or args.lines):
+        p.error("give --synthetic, --lines or both")
     args.out.mkdir(parents=True)
     torch.manual_seed(args.seed)
 
